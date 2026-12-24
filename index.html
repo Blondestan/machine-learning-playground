@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Learn machine learning by walking through a field of real numbers." />
+    <meta name="referrer" content="no-referrer" />
+    <title>Machine learning playground</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body>
+    <main id="page">
+      <div id="stage" tabindex="0" role="group" aria-describedby="readout" aria-label="The field. Use the arrow keys to walk.">
+        <canvas id="world" aria-hidden="true"></canvas>
+        <svg id="flat" aria-hidden="true"></svg>
+        <div id="labels" aria-hidden="true"></div>
+        <p id="readout" class="sign" aria-live="polite"></p>
+      </div>
+
+      <div id="panel">
+        <div role="tablist" aria-label="Lessons" class="tabs">
+          <button type="button" role="tab" id="tab-crowd" data-lesson="crowd" aria-controls="lesson">You</button>
+          <button type="button" role="tab" id="tab-line" data-lesson="line" aria-controls="lesson">Line</button>
+          <button type="button" role="tab" id="tab-odd" data-lesson="odd" aria-controls="lesson">Outliers</button>
+          <button type="button" role="tab" id="tab-groups" data-lesson="groups" aria-controls="lesson">Groups</button>
+          <button type="button" role="tab" id="tab-days" data-lesson="days" aria-controls="lesson">Days</button>
+        </div>
+
+        <div id="lesson" role="tabpanel">
+          <section data-lesson="crowd">
+            <h2>Join the crowd</h2>
+            <p id="crowd-intro"></p>
+            <div class="fields">
+              <label>Height in cm <input id="height" type="number" inputmode="numeric" step="1" autocomplete="off" /></label>
+              <label>Weight in kg <input id="weight" type="number" inputmode="numeric" step="1" autocomplete="off" /></label>
+            </div>
+            <div class="buttons">
+              <button id="save-person" class="seal" type="button"></button>
+              <button id="try-person" class="tag" type="button">Try without saving</button>
+            </div>
+          </section>
+
+          <section data-lesson="line">
+            <h2>Linear regression</h2>
+            <p>Taller people tend to weigh more. The machine looks for the straight line that comes closest to everybody, and then uses it to predict a weight for any height.</p>
+            <div class="buttons"><button id="learn-line" class="seal" type="button">Watch it learn</button></div>
+          </section>
+
+          <section data-lesson="odd">
+            <h2>Outliers</h2>
+            <p>An outlier is a number that doesn’t follow the pattern. Here the machine measures how far everybody is from the line, and circles those who are too far away.</p>
+            <label class="slider">How far is too far? <output id="strictness-shown" for="strictness"></output>
+              <input id="strictness" type="range" min="1.5" max="6" step="0.5" value="3.5" />
+            </label>
+          </section>
+
+          <section data-lesson="groups">
+            <h2>Grouping</h2>
+            <p>Nobody tells the machine which groups exist. It puts a ring in the field for each group, gives everybody to the nearest ring, moves each ring to the middle of its people, and repeats until nobody changes.</p>
+            <label class="slider">Groups to find <output id="group-count-shown" for="group-count"></output>
+              <input id="group-count" type="range" min="2" max="4" step="1" value="3" />
+            </label>
+            <div class="buttons"><button id="find-groups" class="seal" type="button">Watch it sort</button></div>
+          </section>
+
+          <section data-lesson="days">
+            <h2>Anomaly detection</h2>
+            <p>How many minutes did you walk today? The machine learns what is normal from the days before. If everybody walks about 40 minutes and somebody suddenly walks 200, that is an anomaly.</p>
+            <div class="fields">
+              <label>Minutes walked today <input id="minutes" type="number" inputmode="numeric" step="1" autocomplete="off" /></label>
+            </div>
+            <div class="buttons">
+              <button id="save-walk" class="seal" type="button">Save my minutes</button>
+              <button id="try-walk" class="tag" type="button">Try without saving</button>
+            </div>
+          </section>
+
+          <p id="notice" role="alert"></p>
+          <p id="result" role="status"></p>
+
+          <details data-lesson="line">
+            <summary>What the words mean</summary>
+            <dl>
+              <dt>Slope</dt><dd>How much the prediction changes for each extra centimetre.</dd>
+              <dt>Residual</dt><dd>How far a real number is from the prediction. These are the thin lines in the field.</dd>
+              <dt>Gradient descent</dt><dd>Learning by small corrections: guess, look at the misses, move the line a little, repeat. “Watch it learn” shows this.</dd>
+              <dt>R²</dt><dd>The share of the differences that the line explains. At 100% every number would lie on the line.</dd>
+              <dt>Supervised learning</dt><dd>Learning from examples that come with the right answer. Here the real weight is the answer.</dd>
+            </dl>
+          </details>
+          <details data-lesson="odd">
+            <summary>What the words mean</summary>
+            <dl>
+              <dt>Usual distance</dt><dd>The spread is measured with the median, so a few extreme numbers can’t hide themselves by stretching it.</dd>
+              <dt>Threshold</dt><dd>The limit you set with the slider. A low one finds more outliers, but also raises more false alarms.</dd>
+              <dt>Data quality</dt><dd>Data engineers look for outliers first. Some are typing mistakes, and some are the most interesting numbers of all.</dd>
+            </dl>
+          </details>
+          <details data-lesson="groups">
+            <summary>What the words mean</summary>
+            <dl>
+              <dt>k-means</dt><dd>The name of this method. The k is the number of groups, and the means are the middles that the rings move to.</dd>
+              <dt>Scaling</dt><dd>Centimetres and kilograms are put on the same scale first. Otherwise the unit with the bigger numbers would decide everything.</dd>
+              <dt>Unsupervised learning</dt><dd>Finding patterns without being given any right answers.</dd>
+              <dt>Classification</dt><dd>Naming the group that a new number belongs to. Walk around the field and the sign classifies the spot where you stand.</dd>
+            </dl>
+          </details>
+          <details data-lesson="days">
+            <summary>What the words mean</summary>
+            <dl>
+              <dt>Baseline</dt><dd>What was normal in the 14 days before. The light strip in the field shows it for each day.</dd>
+              <dt>Anomaly</dt><dd>A number outside the baseline. It isn’t always wrong, but it deserves a look.</dd>
+              <dt>Data leakage</dt><dd>Judging a day with numbers from that same day would be cheating, so the machine only uses earlier ones.</dd>
+            </dl>
+          </details>
+
+          <fieldset id="source">
+            <legend>Whose numbers?</legend>
+            <label><input type="radio" name="source" value="visitors" /> <span id="visitors-label"></span></label>
+            <label><input type="radio" name="source" value="example" /> Example crowd, made up by a script</label>
+          </fieldset>
+          <details id="table-details">
+            <summary>See the numbers as a table</summary>
+            <table id="table"></table>
+          </details>
+          <details>
+            <summary>What is saved about me?</summary>
+            <p>Only when you press the save button: your height and weight, or your minutes and the date. Everybody can see these numbers here, but nothing shows whose they are. Minutes are deleted after 30 days, and the page shows the newest 500 people. Older ones stay in the store.</p>
+            <p>To stop floods of junk, the store also counts saves per internet address. It keeps a scrambled code in place of the address and deletes it after the day ends.</p>
+          </details>
+        </div>
+
+        <div class="actions">
+          <a class="tag" href="https://blondestan.github.io/">Main page</a>
+          <button id="open-scroll" class="tag" type="button">Open scroll</button>
+        </div>
+      </div>
+    </main>
+
+    <dialog id="scroll" aria-labelledby="scroll-title">
+      <div class="scroll">
+        <div class="rod" aria-hidden="true"></div>
+        <div class="paper">
+          <div class="sheet">
+            <div class="written">
+              <svg class="garland" data-for="spring" viewBox="0 0 320 64" aria-hidden="true">
+                <path d="M10 40Q90 62 160 38T310 40" fill="none" stroke="#4d7a2f" stroke-width="3" stroke-linecap="round" />
+                <path d="M60 50q-12-16-24-8 8 14 24 8zm56 0q8-18 24-12-6 16-24 12zm92-20q-10 16-26 8 8-14 26-8zm56 16q10-16 24-10-6 16-24 10z" fill="#86b84f" />
+                <g id="tulip" fill="#c93b66"><path d="M148 36c-6-14-2-22 0-26l7 9 5-13 5 13 7-9c2 4 6 12 0 26-6 6-18 6-24 0z" /></g>
+                <use href="#tulip" transform="translate(-96 14) scale(.8)" />
+                <use href="#tulip" transform="translate(162 12) scale(.8)" />
+                <g id="daisy"><path d="M98 36l0-24M86 24l24 0M89.5 15.5l17 17M106.5 15.5l-17 17" stroke="#fff" stroke-width="7" stroke-linecap="round" /><circle cx="98" cy="24" r="5.5" fill="#f2b632" /></g>
+                <use href="#daisy" x="126" />
+              </svg>
+              <svg class="garland" data-for="summer" viewBox="0 0 320 64" aria-hidden="true">
+                <path d="M12 40q16-14 32 0t32 0 32 0M212 40q16-14 32 0t32 0 32 0" fill="none" stroke="#0f6f86" stroke-width="3" stroke-linecap="round" />
+                <path d="M132 14l56 38M188 14l-56 38" stroke="#35210f" stroke-width="6" stroke-linecap="round" />
+                <path d="M160 6c-13 0-20 9-20 19 0 7 4 10 8 12v7h24v-7c4-2 8-5 8-12 0-10-7-19-20-19z" fill="#35210f" />
+                <path d="M153 44v-6m7 6v-6m7 6v-6" stroke="#ecd19c" stroke-width="2" />
+                <circle cx="152" cy="25" r="4.5" fill="#ecd19c" /><circle cx="168" cy="25" r="4.5" fill="#ecd19c" />
+              </svg>
+              <svg class="garland" data-for="autumn" viewBox="0 0 320 64" aria-hidden="true">
+                <path d="M10 34Q90 12 160 34T310 32" fill="none" stroke="#7a5230" stroke-width="3" stroke-linecap="round" />
+                <g fill="#ad4318"><ellipse cx="146" cy="40" rx="12" ry="17" /><ellipse cx="174" cy="40" rx="12" ry="17" /><ellipse cx="160" cy="40" rx="12" ry="18" fill="#d9772b" /></g>
+                <path d="M160 24q-2-10 7-14" fill="none" stroke="#5b6b2c" stroke-width="5" stroke-linecap="round" />
+                <g id="bunch" fill="#6b2140"><circle cx="74" cy="32" r="6" /><circle cx="86" cy="32" r="6" /><circle cx="98" cy="32" r="6" /><circle cx="80" cy="42" r="6" /><circle cx="92" cy="42" r="6" /><circle cx="86" cy="52" r="6" /></g>
+                <use href="#bunch" x="148" />
+                <path id="leaf" d="M36 14l5 9 9-3-3 9 9 5-10 3 1 9-9-5-7 8-1-10-10-1 7-7-6-8 10 1z" fill="#d9a02e" />
+                <use href="#leaf" x="248" />
+              </svg>
+              <svg class="garland" data-for="winter" viewBox="0 0 320 64" aria-hidden="true">
+                <path d="M6 18Q82 52 160 26T314 18" fill="none" stroke="#1f5a41" stroke-width="7" stroke-linecap="round" stroke-dasharray="1 9" />
+                <path d="M6 18Q82 52 160 26T314 18" fill="none" stroke="#1f5a41" stroke-width="4" />
+                <path d="M160 32q-12-20-36-14 4 6 0 12 12-2 14 8 12-6 22-6zm0 0q12-20 36-14-4 6 0 12-12-2-14 8-12-6-22-6z" fill="#2f7d5a" />
+                <g fill="#b0232c"><circle cx="153" cy="38" r="6" /><circle cx="167" cy="38" r="6" /><circle cx="160" cy="28" r="6" /></g>
+                <g stroke="#1f2b38" stroke-width="1.5"><path d="M60 35v6M260 32v6" /><circle cx="60" cy="50" r="9" fill="#e3b04b" stroke="none" /><circle cx="260" cy="47" r="9" fill="#b0232c" stroke="none" /></g>
+              </svg>
+              <h1 id="scroll-title">Machine learning playground</h1>
+              <p id="scroll-intro"></p>
+              <button id="begin" class="seal" type="button" autofocus></button>
+              <nav class="seasons" aria-label="Season">
+                <a href="?season=auto" data-to="auto"></a>
+                <a href="?season=spring" data-to="spring">Spring</a>
+                <a href="?season=summer" data-to="summer">Summer</a>
+                <a href="?season=autumn" data-to="autumn">Autumn</a>
+                <a href="?season=winter" data-to="winter">Winter</a>
+              </nav>
+            </div>
+          </div>
+        </div>
+        <div class="rod" aria-hidden="true"></div>
+      </div>
+    </dialog>
+    <noscript>This page needs JavaScript.</noscript>
+  </body>
+</html>
