@@ -111,6 +111,21 @@ test('learns step by step and ends with the finished line', async ({ page }) => 
   await expect(result(page)).toHaveText(finished);
 });
 
+test('keeps to its time on a slow device', async ({ page }) => {
+  await goOutside(page);
+  await openLesson(page, 'Line');
+  // Every step takes ten times as long as planned.
+  await page.evaluate(() => {
+    const setTimer = window.setTimeout.bind(window);
+    window.setTimeout = ((act: () => void, wait = 0) => setTimer(act, wait * 10)) as typeof window.setTimeout;
+  });
+  const start = Date.now();
+  await page.locator('#learn-line').click();
+  await expect(result(page)).toContainText(/^Step/);
+  await expect(result(page)).toContainText(/^Each extra/, { timeout: 40_000 });
+  expect(Date.now() - start).toBeLessThan(25_000);
+});
+
 test('a new choice stops a running animation', async ({ page }) => {
   await goOutside(page);
   await openLesson(page, 'Groups');

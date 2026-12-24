@@ -277,15 +277,18 @@ export class Playground {
     if (this.calm || this.study().people.length < FEWEST_PEOPLE) return;
     // Only the end result is read out, not every step.
     this.result.setAttribute('aria-live', 'off');
-    const next = (step: number): void => {
-      if (step === count) {
+    const start = performance.now();
+    const next = (): void => {
+      // Follows the clock, so a slow device skips steps instead of falling behind.
+      const step = Math.floor((performance.now() - start) / milliseconds);
+      if (step >= count) {
         this.render();
         return;
       }
       this.showView(frame(step));
-      this.animation = window.setTimeout(() => next(step + 1), milliseconds);
+      this.animation = window.setTimeout(next, milliseconds);
     };
-    next(0);
+    next();
   }
 }
 
