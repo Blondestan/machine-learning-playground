@@ -14,10 +14,12 @@ import {
   MeshBasicMaterial,
   MeshLambertMaterial,
   Quaternion,
+  Sphere,
   TorusGeometry,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { type Lamp, moved } from './lamps';
 
 type Triple = readonly [number, number, number];
 
@@ -25,12 +27,41 @@ export interface Placement {
   at?: Triple;
   turn?: Triple;
   size?: number | Triple;
-  /** Glowing parts ignore the light, like a lit window. */
+  /** Glowing parts ignore the light, like a lit window. After dark they are lamps. */
   glow?: boolean;
+  /** How far a glowing part lights things up. */
+  reach?: number;
 }
 
-export const solidMaterial = new MeshLambertMaterial({ vertexColors: true });
-const glowMaterial = new MeshBasicMaterial({ vertexColors: true });
+/** How strongly the lamps shine, from 0 by day to 1 at night. */
+export const lampPower = { value: 0 };
+
+/** Lambert shading plus the light of the lamps, which `lampLight` gives for each corner. */
+function litBy(lampLight: string): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({ vertexColors: true });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.lampPower = lampPower;
+    shader.vertexShader = `attribute vec3 lamp;\nvarying vec3 vLamp;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>\nvLamp = ${lampLight};`,
+    );
+    shader.fragmentShader = `uniform float lampPower;\nvarying vec3 vLamp;\n${shader.fragmentShader}`.replace(
+      '#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vLamp * lampPower * diffuseColor.rgb;',
+    );
+  };
+  // Without this, three.js would share one shader between the materials.
+  material.customProgramCacheKey = () => lampLight;
+  return material;
+}
+
+/** Scenery, which shows the light that `bakeLamps` stored in it. */
+export const solidMaterial = litBy('lamp');
+/** Like the scenery, but the night can tint it. */
+export const groundMaterial = litBy('lamp');
+/** The field, its numbers and the player: lit evenly at night, so that everything stays readable. */
+export const fieldMaterial = litBy('vec3(0.62, 0.56, 0.47)');
+export const glowMaterial = new MeshBasicMaterial({ vertexColors: true });
 
 function toMatrix({ at = [0, 0, 0], turn = [0, 0, 0], size = 1 }: Placement): Matrix4 {
   const scale = typeof size === 'number' ? new Vector3(size, size, size) : new Vector3(...size);
@@ -42,6 +73,8 @@ function toMatrix({ at = [0, 0, 0], turn = [0, 0, 0], size = 1 }: Placement): Ma
  * so a whole landscape costs two draw calls.
  */
 export class Model {
+  /** Where the glowing parts are, for the light they give after dark. */
+  readonly lamps: Lamp[] = [];
   private readonly solid: BufferGeometry[] = [];
   private readonly glowing: BufferGeometry[] = [];
 
@@ -69,6 +102,7 @@ export class Model {
     const matrix = toMatrix(placement);
     this.solid.push(...other.solid.map((part) => part.clone().applyMatrix4(matrix)));
     this.glowing.push(...other.glowing.map((part) => part.clone().applyMatrix4(matrix)));
+    this.lamps.push(...other.lamps.map((lamp) => moved(lamp, matrix)));
     return this;
   }
 
@@ -77,10 +111,10 @@ export class Model {
     return mergeGeometries(this.solid);
   }
 
-  build(): Group {
+  build(material = solidMaterial): Group {
     const group = new Group();
     if (this.solid.length > 0) {
-      const mesh = new Mesh(mergeGeometries(this.solid), solidMaterial);
+      const mesh = new Mesh(mergeGeometries(this.solid), material);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       group.add(mesh);
@@ -104,6 +138,11 @@ export class Model {
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
 
     (placement.glow ? this.glowing : this.solid).push(geometry);
+    if (placement.glow) {
+      geometry.computeBoundingSphere();
+      const { center, radius } = geometry.boundingSphere ?? new Sphere();
+      this.lamps.push({ at: center.clone(), color: new Color(color), reach: placement.reach ?? 2.4 + radius * 3 });
+    }
     return this;
   }
 }

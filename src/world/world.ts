@@ -6,7 +6,7 @@ import {
   Fog,
   HemisphereLight,
   Mesh,
-  MeshLambertMaterial,
+  type Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Plane,
@@ -21,16 +21,19 @@ import {
 } from 'three';
 import { type Dot, type Figure, toShare } from '../lessons/figure';
 import type { Point } from '../ml/statistics';
+import type { Daylight } from '../daylight';
 import type { Season } from '../season';
 import type { Field, Share } from '../ui/field';
 import { Player } from './characters';
 import { type Copy, Copies } from './copies';
-import layouts from './layouts.json';
+import { bakeLamps, halos, swarm } from './lamps';
+import { moodFor } from './lighting';
 import { MARKERS, pennant } from './markers';
-import { Model } from './model';
+import { Model, fieldMaterial, glowMaterial, groundMaterial, lampPower } from './model';
 import { shortestTurn } from './movement';
-import { PROPS } from './props';
+import { NIGHTS, lightChain } from './night';
 import { seededRandom } from './random';
+import { type Scenery, buildScenery } from './scenery';
 import { INKS, THEMES, type Theme, colorOf } from './themes';
 
 /** Half the width and depth of the field that the numbers stand on. */
@@ -45,10 +48,8 @@ const MOST_DOTS = 1100;
 const MOST_STROKES = 1700;
 /** How much ground around the middle has to fit on the screen, labels included. */
 const IN_VIEW = { x: 6.95, z: 6.2 };
-
-export function layoutCount(season: Season): number {
-  return layouts[season].length;
-}
+/** Where the lanterns stand at night. */
+const CORNERS = { x: HALF.x + 1.15, z: HALF.z + 1.05 };
 
 /** The 3D landscape with the field of numbers. It draws figures but knows nothing about the lessons. */
 export class World implements Field {
@@ -58,7 +59,15 @@ export class World implements Field {
   private readonly theme: Theme;
   private readonly player: Player;
   private readonly water: Mesh | null;
-  private readonly drift: Points | null;
+  private readonly drift: Points<BufferGeometry, PointsMaterial> | null;
+  private readonly ground: Mesh;
+  private readonly scenery: Scenery;
+  private readonly sky = new Color();
+  private readonly fog = new Fog(0);
+  private readonly sun = new DirectionalLight();
+  private readonly ambient = new HemisphereLight();
+  /** Everything that shows only after dark. Made when it first gets dark. */
+  private night: { parts: Object3D[]; shines: PointsMaterial[]; animate: ((time: number) => void) | null } | null = null;
   private readonly colored: Copies;
   private readonly fixed: Copies;
   private readonly strokes: Copies;
@@ -81,13 +90,14 @@ export class World implements Field {
     this.renderer.shadowMap.type = PCFShadowMap;
     this.theme = THEMES[season];
 
-    this.scene.background = new Color(this.theme.sky);
-    this.scene.fog = new Fog(this.theme.sky, 27, 52);
+    this.scene.background = this.sky;
+    this.scene.fog = this.fog;
     this.addLights();
 
-    const ground = this.buildGround();
-    this.water = season === 'summer' ? ground : null;
-    this.scene.add(ground, this.buildField().build(), buildScenery(season, layout).build());
+    this.ground = this.buildGround();
+    this.water = season === 'summer' ? this.ground : null;
+    this.scenery = buildScenery(season, layout);
+    this.scene.add(this.ground, this.buildField().build(fieldMaterial), this.scenery.day);
 
     const marker = MARKERS[season]();
     this.colored = new Copies(marker.colored.bake(), MOST_DOTS, true);
@@ -130,11 +140,8 @@ export class World implements Field {
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
 
-    const { fog } = this.scene;
-    if (fog instanceof Fog) {
-      fog.near = distance + 5;
-      fog.far = distance + 30;
-    }
+    this.fog.near = distance + 5;
+    this.fog.far = distance + 30;
   }
 
   toScreen({ x, y }: Share): { left: number; top: number } {
@@ -192,6 +199,61 @@ export class World implements Field {
     this.shownDots = key;
   }
 
+  light(light: Daylight): void {
+    const mood = moodFor(this.theme, light);
+    this.sky.copy(mood.sky);
+    this.fog.color.copy(mood.sky);
+    this.sun.color.copy(mood.sun);
+    this.sun.intensity = mood.sunPower;
+    this.ambient.color.copy(mood.above);
+    this.ambient.groundColor.copy(mood.below);
+    this.ambient.intensity = mood.ambient;
+    const { hasDrift, groundTint } = NIGHTS[this.season];
+    groundMaterial.color.set('#ffffff');
+    if (groundTint) groundMaterial.color.lerp(new Color(groundTint), 1 - light.day);
+    if (this.drift) {
+      const { material } = this.drift;
+      material.color.set(this.theme.drift.color).multiply(mood.shade.lerp(new Color('#ffffff'), 0.5));
+      material.opacity = hasDrift ? 1 : 1 - light.lamps;
+    }
+
+    lampPower.value = light.lamps;
+    if (light.lamps > 0) this.night ??= this.addNight();
+    if (!this.night) return;
+    for (const part of this.night.parts) part.visible = light.lamps > 0;
+    for (const shine of this.night.shines) shine.opacity = light.lamps;
+  }
+
+  /** Lanterns around the field, lights on the scenery, a light for the player, and fireflies. */
+  private addNight(): NonNullable<World['night']> {
+    const { lantern, carried, flies, hasLightChain } = NIGHTS[this.season];
+    const stands = [-1, 1].flatMap((x) =>
+      [-1, 1].map((z) => new Model().include(lantern(), { at: [x * CORNERS.x, 0, z * CORNERS.z], turn: [0, x > 0 ? 0 : 0.3, 0] })),
+    );
+    const chain = hasLightChain ? lightChain({ x: HALF.x + RIM + 0.08, z: HALF.z + RIM + 0.08 }) : new Model();
+    const torch = carried?.() ?? new Model();
+
+    const fixed = [this.scenery.night, ...[...stands, chain].map((model) => model.build())];
+    const nearby = stands.map(({ lamps }) => lamps);
+    const groups = [...this.scenery.lamps, ...nearby, chain.lamps];
+    for (const shape of [this.ground, ...[this.scenery.day, ...fixed].flatMap(({ children }) => children)]) {
+      if (shape instanceof Mesh && shape.material !== glowMaterial) bakeLamps(shape.geometry, groups);
+    }
+
+    const shines = [halos(this.scenery.lamps.flat(), 2.4), halos(nearby.flatMap((lamps) => lamps.slice(0, 1)), 3.4), halos(chain.lamps, 1.2)];
+    const swarming = flies && !this.calm ? swarm(flies, HALF, seededRandom(5)) : null;
+    if (swarming) shines.push(swarming.points);
+    this.scene.add(...fixed, ...shines);
+
+    const onPlayer = [torch.build(fieldMaterial), halos(torch.lamps, 2.4)];
+    this.player.root.add(...onPlayer);
+    return {
+      parts: [...fixed, ...shines, ...onPlayer],
+      shines: [...shines, ...onPlayer.filter((part) => part instanceof Points)].map(({ material }) => material as PointsMaterial),
+      animate: swarming?.animate ?? null,
+    };
+  }
+
   private frame(time: number): void {
     const delta = Math.min(time - this.lastFrame, 0.05);
     this.lastFrame = time;
@@ -203,6 +265,7 @@ export class World implements Field {
     if (!this.calm) {
       if (this.water) this.animateWater(this.water, time);
       if (this.drift) this.animateDrift(this.drift, delta, time);
+      if (lampPower.value > 0) this.night?.animate?.(time);
     }
     this.renderer.render(this.scene, this.camera);
   }
@@ -246,15 +309,14 @@ export class World implements Field {
   }
 
   private addLights(): void {
-    const { sun, ambient } = this.theme;
-    const light = new DirectionalLight(sun.color, sun.strength);
-    light.position.set(...sun.from);
+    const { sun: light } = this;
+    light.position.set(...this.theme.sun.from);
     light.castShadow = true;
     light.shadow.mapSize.set(2048, 2048);
     light.shadow.radius = 3;
     light.shadow.normalBias = 0.04;
     Object.assign(light.shadow.camera, { left: -19, right: 19, top: 19, bottom: -15, near: 1, far: 50 });
-    this.scene.add(light, new HemisphereLight(ambient.above, ambient.below, ambient.strength));
+    this.scene.add(light, this.ambient);
   }
 
   private buildGround(): Mesh {
@@ -278,7 +340,7 @@ export class World implements Field {
     geometry.setAttribute('color', new BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
 
-    const ground = new Mesh(geometry, new MeshLambertMaterial({ vertexColors: true }));
+    const ground = new Mesh(geometry, groundMaterial);
     ground.receiveShadow = true;
     return ground;
   }
@@ -292,7 +354,7 @@ export class World implements Field {
       .box([width, 0.1, depth], top, { at: [0, FIELD_TOP - 0.05, 0] });
   }
 
-  private buildDrift(): Points {
+  private buildDrift(): Points<BufferGeometry, PointsMaterial> {
     const { color, count, size } = this.theme.drift;
     const random = seededRandom(11);
     const spots = new Float32Array(count * 3);
@@ -303,7 +365,7 @@ export class World implements Field {
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(spots, 3));
-    return new Points(geometry, new PointsMaterial({ color, size }));
+    return new Points(geometry, new PointsMaterial({ color, size, transparent: true }));
   }
 }
 
@@ -323,14 +385,4 @@ function beam(from: readonly [number, number, number], to: readonly [number, num
     size: [width, width, Math.hypot(across.x, across.z)],
     turn: Math.atan2(across.x, across.z),
   };
-}
-
-function buildScenery(season: Season, layout: number): Model {
-  const scenery = new Model();
-  (layouts[season][layout] ?? []).forEach((item, index) => {
-    const [kind, x, z, turn, size] = item as [string, number, number, number, number];
-    const build = PROPS[kind];
-    if (build) scenery.include(build(seededRandom(index + layout * 100)), { at: [x, 0, z], turn: [0, turn, 0], size });
-  });
-  return scenery;
 }

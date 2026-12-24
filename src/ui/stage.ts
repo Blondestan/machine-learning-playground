@@ -1,3 +1,4 @@
+import { atTime, daylightAt, lightName } from '../daylight';
 import { type Figure, fromShare, toShare } from '../lessons/figure';
 import type { Point } from '../ml/statistics';
 import type { Setting } from '../season';
@@ -6,6 +7,8 @@ import { find } from './dom';
 import type { Field, Share } from './field';
 import { FlatField } from './flat-field';
 
+/** How often the light follows the clock. */
+const CLOCK_MILLISECONDS = 10_000;
 const KEY_STEP = 0.05;
 const KEYS: Readonly<Record<string, Share>> = {
   ArrowLeft: { x: -KEY_STEP, y: 0 },
@@ -23,7 +26,7 @@ export class Stage {
   private here: Share = { x: 0.5, y: 0 };
 
   constructor(
-    { season, layout }: Setting,
+    { season, seasonAt, layout, time }: Setting,
     calm: boolean,
     private readonly onMove: () => void,
   ) {
@@ -45,6 +48,14 @@ export class Stage {
       this.field = goFlat();
     }
     this.listen();
+    const followClock = (): void => {
+      const now = new Date();
+      const light = daylightAt(time === null ? now : atTime(now, time), seasonAt(now));
+      document.documentElement.dataset.light = lightName(light);
+      this.field.light?.(light);
+    };
+    followClock();
+    window.setInterval(followClock, CLOCK_MILLISECONDS);
   }
 
   /** The spot where the player stands, in the units of the figure. */

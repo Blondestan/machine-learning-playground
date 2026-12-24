@@ -1,5 +1,5 @@
 import { type BufferGeometry, Color, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import { solidMaterial } from './model';
+import { fieldMaterial } from './model';
 
 type Triple = readonly [number, number, number];
 
@@ -19,7 +19,7 @@ export class Copies {
   private shown: readonly Copy[] = [];
 
   constructor(geometry: BufferGeometry, private readonly most: number, castShadow: boolean) {
-    this.mesh = new InstancedMesh(geometry, solidMaterial, most);
+    this.mesh = new InstancedMesh(geometry, fieldMaterial, most);
     this.mesh.castShadow = castShadow;
     this.mesh.receiveShadow = !castShadow;
     // The copies move around, and all of them are always in view anyway.

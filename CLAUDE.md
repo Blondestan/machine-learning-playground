@@ -13,13 +13,14 @@ A static Three.js and TypeScript page on GitHub Pages, plus a small store on Clo
 - `src/ml`: pure maths. No units, page or network.
 - `src/lessons`: `lessons.ts` turns numbers into a `View` (figure, result, readout). `figure.ts` describes a picture in real units.
 - `src/ui/field.ts`: what can draw a figure. `src/world/world.ts` does it in 3D, `src/ui/flat-field.ts` as a plain chart.
+- `src/daylight.ts` works out the light from the clock, without asking for a location. `src/world/lighting.ts` holds the colours of dusk and night; by day they are exactly those of the season. `src/world/lamps.ts` bakes the light of every glowing part into the scenery when it first gets dark. `src/world/night.ts` holds what lights up. The field, its numbers and the player use `fieldMaterial`, which stays bright enough to read.
 - `src/playground.ts` connects everything. All fixed text is in `index.html`, seasonal text in `src/words.ts`.
 - `src/store`: the page's side of the store. `worker`: the store itself, one Durable Object with SQLite.
 - `src/limits.ts`: limits that the page and the store share.
 
 ## Rules for this project
 
-- Season months, fonts and palettes match the personal page (`Blondestan/Blondestan.github.io`) and the tic-tac-toe game.
+- Season months, daylight, night colours, fonts and palettes match the personal page (`Blondestan/Blondestan.github.io`) and the tic-tac-toe game.
 - To add a lesson, add a name in `LESSONS`, a view, and its parts in `index.html`. Don't draw outside `Figure`.
 - Statistics use only visitors' numbers, or only the example crowd. Never mix them.
 - Anomalies are judged by earlier days only.

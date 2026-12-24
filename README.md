@@ -1,6 +1,6 @@
 # Machine learning playground
 
-Learn machine learning by walking through a 3D field of real numbers. Every tulip, buoy, pumpkin or bauble is one visitor's height and weight, and the landscape follows the seasons.
+Learn machine learning by walking through a 3D field of real numbers. Every tulip, buoy, pumpkin or bauble is one visitor's height and weight, and the landscape follows the seasons and the time of day.
 
 | Lesson | What it shows |
 | --- | --- |
@@ -23,7 +23,7 @@ npm run dev:store                                    # the store, in a second te
 VITE_STORE_URL=http://localhost:8787 npm run dev     # the page with the store
 ```
 
-The address options are `?season=` with `spring`, `summer`, `autumn`, `winter` or `auto`, and `?layout=` with `0`, `1` or `2`.
+The address options are `?season=` with `spring`, `summer`, `autumn`, `winter` or `auto`, `?layout=` with `0`, `1` or `2`, and `?time=` with a time such as `21:30`. Without them the page follows the date and the clock.
 
 ## Tests
 

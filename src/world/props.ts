@@ -1,4 +1,4 @@
-import { Model } from './model';
+import { Model, type Placement } from './model';
 
 type Random = () => number;
 type PropBuilder = (random: Random) => Model;
@@ -263,12 +263,17 @@ function vineRow(random: Random): Model {
   return model.box([3.4, 0.04, 0.04], DARK_WOOD, { at: [0, 1.15, 0] });
 }
 
+/** Where the pumpkins of a patch lie. The night gives each of them a face. */
+export function pumpkinSpots(random: Random): Placement[] {
+  return Array.from({ length: 4 }, (_, i) => {
+    const angle = (i / 4) * Math.PI * 2 + random();
+    return { at: [Math.cos(angle) * 0.6, 0, Math.sin(angle) * 0.6], size: 0.7 + random() * 0.7 };
+  });
+}
+
 function pumpkinPatch(random: Random): Model {
   const model = new Model().ball(1, '#6f8a35', { size: [1, 0.06, 1] });
-  for (let i = 0; i < 4; i++) {
-    const angle = (i / 4) * Math.PI * 2 + random();
-    model.include(pumpkin(), { at: [Math.cos(angle) * 0.6, 0, Math.sin(angle) * 0.6], size: 0.7 + random() * 0.7 });
-  }
+  for (const spot of pumpkinSpots(random)) model.include(pumpkin(), spot);
   return model;
 }
 

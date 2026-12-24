@@ -7,8 +7,9 @@ const result = (page: Page) => page.locator('#result');
 const notice = (page: Page) => page.locator('#notice');
 const visitors = (page: Page) => page.getByRole('radio', { name: /Visitors/ });
 
+/** Goes at noon unless the address names another time, so that no test depends on when it runs. */
 async function goOutside(page: Page, search = ''): Promise<void> {
-  await page.goto(`/${search}`);
+  await page.goto(`/?${new URLSearchParams([['time', '12:00'], ...new URLSearchParams(search)].slice(search.includes('time=') ? 1 : 0))}`);
   await page.locator('#begin').click();
   await expect(page.locator('#scroll')).toBeHidden();
 }
@@ -35,6 +36,30 @@ function watchForProblems(page: Page): string[] {
     if (message.type() === 'error') problems.push(message.text());
   });
   return problems;
+}
+
+/** Runs in a page: the average and the highest brightness in a PNG picture, from 0 to 255. */
+async function brightnessOf(picture: string): Promise<{ average: number; highest: number }> {
+  const bytes = Uint8Array.from(atob(picture), (letter) => letter.charCodeAt(0));
+  const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+  const canvas = new OffscreenCanvas(image.width, image.height).getContext('2d');
+  if (!canvas) throw new Error('No canvas to read the picture with.');
+  canvas.drawImage(image, 0, 0);
+  const { data } = canvas.getImageData(0, 0, image.width, image.height);
+  let [sum, highest] = [0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const value = ((data[i] ?? 0) + (data[i + 1] ?? 0) + (data[i + 2] ?? 0)) / 3;
+    sum += value;
+    highest = Math.max(highest, value);
+  }
+  return { average: sum / (data.length / 4), highest };
+}
+
+/** Land without a lamp nearby in the first layout, in front of the field. */
+const LAND = { x: 150, y: 420, width: 100, height: 20 };
+
+async function look(page: Page, reader: Page, clip: typeof LAND): Promise<{ average: number; highest: number }> {
+  return reader.evaluate(brightnessOf, (await page.screenshot({ clip })).toString('base64'));
 }
 
 for (const season of SEASONS) {
@@ -249,6 +274,73 @@ test('a save that works clears an earlier failure', async ({ page }) => {
   await expect(visitors(page)).toBeChecked();
   await expect(notice(page)).toBeEmpty();
 });
+
+test('the light follows the clock, and evening comes sooner in winter', async ({ page }) => {
+  for (const [month, light] of [
+    [11, 'night'],
+    [5, 'day'],
+  ] as const) {
+    await page.clock.setFixedTime(new Date(2026, month, 24, 17, 30));
+    await page.goto('/');
+    await expect(page.locator('html')).toHaveAttribute('data-light', light);
+  }
+});
+
+test('it gets dark while the page is open, without an error', async ({ page, context }) => {
+  const problems = watchForProblems(page);
+  const reader = await context.newPage();
+  await page.clock.install({ time: new Date(2026, 11, 24, 12) });
+  await page.goto('/?layout=0');
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'day');
+  // Beside the scroll, which is still open.
+  const land = async (): Promise<number> => (await look(page, reader, { ...LAND, x: 20 })).average;
+  const day = await land();
+  await page.clock.fastForward('08:00:00');
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'night');
+  await page.clock.runFor(200);
+  expect(await land()).toBeLessThan(day * 0.8);
+  await expect(page.locator('html')).not.toHaveClass(/flat/);
+  expect(problems).toEqual([]);
+});
+
+test('a page left open into the next season keeps the right length of day', async ({ page }) => {
+  await page.clock.install({ time: new Date(2026, 10, 30, 12) });
+  await page.goto('/');
+  await expect(page.locator('html')).toHaveAttribute('data-season', 'autumn');
+  await page.clock.fastForward('28:30:00');
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'twilight');
+});
+
+test('a chosen time stays while looking at the seasons, and a wrong one is ignored', async ({ page }) => {
+  await page.goto('/?season=winter&time=23:00');
+  await page.getByRole('link', { name: 'Summer' }).click();
+  await expect(page).toHaveURL(/season=summer&time=23(:|%3A)00$/);
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'night');
+  await page.clock.setFixedTime(new Date(2026, 5, 24, 12));
+  await page.goto('/?time=99:99');
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'day');
+});
+
+for (const season of SEASONS) {
+  test(`the field stays readable in the night of ${season}, while the land around it is dark`, async ({ page, context }) => {
+    const problems = watchForProblems(page);
+    const reader = await context.newPage();
+    const at = async (time: string) => {
+      await goOutside(page, `?season=${season}&layout=0&time=${time}`);
+      return {
+        land: (await look(page, reader, LAND)).average,
+        field: (await look(page, reader, { x: 180, y: 190, width: 40, height: 20 })).average,
+        lantern: (await look(page, reader, { x: 25, y: 108, width: 45, height: 40 })).highest,
+      };
+    };
+    const [day, night] = [await at('12:00'), await at('23:59')];
+    expect(night.land).toBeLessThan(day.land * 0.8);
+    expect(night.field).toBeGreaterThan(day.field * 0.7);
+    expect(night.field).toBeGreaterThan(night.land * 1.2);
+    expect(night.lantern).toBeGreaterThan(night.land * 1.4);
+    expect(problems).toEqual([]);
+  });
+}
 
 test('walks with the arrow keys', async ({ page }) => {
   await goOutside(page);

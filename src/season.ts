@@ -8,7 +8,11 @@ export interface Setting {
   /** The season that the date asks for. */
   automatic: Season;
   isAutomatic: boolean;
+  /** The season whose length of day counts, which can change while the page is open. */
+  seasonAt: (date: Date) => Season;
   layout: number;
+  /** A time such as 21:30, or null to follow the clock. */
+  time: string | null;
 }
 
 const MONTHS_APART = 6;

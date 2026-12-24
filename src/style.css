@@ -33,6 +33,14 @@
   --rod: #1f5a41;
 }
 
+/* Around the panel, which keeps its paper so that it stays easy to read. */
+:root[data-light='twilight'] {
+  --ground: #5c5a72;
+}
+:root[data-light='night'] {
+  --ground: #232f58;
+}
+
 *,
 *::before,
 *::after {
@@ -75,6 +83,14 @@ p {
 }
 #stage:focus-visible {
   outline-offset: -4px;
+}
+/* A second, light line, because the dark one is lost in the night. */
+:root:not([data-light='day']) #stage:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 2px solid var(--paper);
+  pointer-events: none;
 }
 #world,
 #flat {

@@ -1,3 +1,4 @@
+import type { Daylight } from '../daylight';
 import type { Figure } from '../lessons/figure';
 
 /** A spot in the field: `x` from left to right and `y` from bottom to top, both from 0 to 1. */
@@ -15,4 +16,6 @@ export interface Field {
   fromScreen(clientX: number, clientY: number): Share;
   moveTo(share: Share): void;
   resize(): void;
+  /** Follows the time of day. A plain chart always looks the same. */
+  light?(light: Daylight): void;
 }

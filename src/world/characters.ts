@@ -1,6 +1,6 @@
 import { Group } from 'three';
 import type { Season } from '../season';
-import { Model } from './model';
+import { Model, fieldMaterial } from './model';
 
 const HOODIE = '#3b3a40';
 const HOODIE_SHADE = '#2d2c31';
@@ -40,7 +40,7 @@ export class Player {
   constructor(private readonly season: Season) {
     const onSkis = season === 'winter';
     const chest = new Group();
-    chest.add(torso(season).build(), head().build());
+    chest.add(torso(season).build(fieldMaterial), head().build(fieldMaterial));
     chest.position.y = -HIP;
     this.upper.position.y = HIP;
     this.upper.add(chest);
@@ -51,7 +51,7 @@ export class Player {
     }
     this.root.add(this.body);
     if (season === 'summer') {
-      this.boat = rowingBoat().build();
+      this.boat = rowingBoat().build(fieldMaterial);
       this.root.add(this.boat);
       this.body.scale.setScalar(0.78);
       this.aboard = 1;
@@ -106,7 +106,7 @@ export class Player {
 }
 
 function attach(parent: Group, model: Model, x: number, y: number): Group {
-  const joint = model.build();
+  const joint = model.build(fieldMaterial);
   joint.position.set(x, y, 0);
   parent.add(joint);
   return joint;
