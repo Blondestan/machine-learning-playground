@@ -126,8 +126,7 @@
           </details>
           <details>
             <summary>What is saved about me?</summary>
-            <p>Only when you press the save button: your height and weight, or your minutes and the date. Everybody can see these numbers here, but nothing shows whose they are. Minutes are deleted after 30 days, and the page shows the newest 500 people. Older ones stay in the store.</p>
-            <p>To stop floods of junk, the store also counts saves per internet address. It keeps a scrambled code in place of the address and deletes it after the day ends.</p>
+            <div class="privacy"></div>
           </details>
         </div>
 
@@ -137,6 +136,23 @@
         </div>
       </div>
     </main>
+
+    <!-- Shown in the panel and in the question before saving. -->
+    <template id="privacy-text">
+      <p>Only if you choose to save: your height and weight, or your minutes and the date. Everybody can see these numbers here, but nothing shows whose they are. Minutes are deleted after 30 days, and the page shows the newest 500 people. Older ones stay in the store.</p>
+      <p>To stop floods of junk, the store also counts saves per internet address. It keeps a scrambled code in place of the address and deletes it after the day ends.</p>
+    </template>
+
+    <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-question">
+      <h2 id="confirm-title">Are you sure?</h2>
+      <p id="confirm-question"></p>
+      <h3>What is saved about me?</h3>
+      <div class="privacy"></div>
+      <div class="buttons">
+        <button id="confirm-yes" class="seal" type="button">Yes, save</button>
+        <button id="confirm-no" class="tag" type="button" autofocus>Don’t save</button>
+      </div>
+    </dialog>
 
     <dialog id="scroll" aria-labelledby="scroll-title">
       <div class="scroll">

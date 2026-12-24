@@ -22,6 +22,11 @@ async function enterPerson(page: Page, height: string, weight: string): Promise<
   await page.locator('#weight').fill(weight);
 }
 
+async function savePerson(page: Page): Promise<void> {
+  await page.locator('#save-person').click();
+  await page.getByRole('button', { name: 'Yes, save' }).click();
+}
+
 /** Collects script errors and blocked content, which must never happen. */
 function watchForProblems(page: Page): string[] {
   const problems: string[] = [];
@@ -56,7 +61,7 @@ for (const season of SEASONS) {
 test('a saved number counts for the next visitor', async ({ page, browser }) => {
   await goOutside(page);
   await enterPerson(page, '181', '84');
-  await page.locator('#save-person').click();
+  await savePerson(page);
   await expect(visitors(page)).toBeChecked();
   await expect(result(page)).toContainText('1 person so far. The middle one is 181 cm tall and weighs 84 kg.');
   await openLesson(page, 'Line');
@@ -84,6 +89,38 @@ test('trying a number sends nothing', async ({ page }) => {
   await page.locator('#try-walk').click();
   await expect(result(page)).toContainText('Your 400 minutes are an anomaly!');
   expect(sent).not.toContain('POST');
+});
+
+test('asks before saving, and saves nothing without a yes', async ({ page }) => {
+  const sent: string[] = [];
+  await page.route(NUMBERS, (route) => {
+    if (route.request().method() === 'POST') sent.push(route.request().postData() ?? '');
+    return route.fulfill({
+      json: { today: '2026-12-24', people: [], walks: [['2026-12-24', 45]] },
+      headers: { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' },
+    });
+  });
+  await goOutside(page);
+  const question = page.getByRole('dialog', { name: 'Are you sure?' });
+
+  await enterPerson(page, '181', '84');
+  await page.locator('#save-person').click();
+  await expect(question).toContainText('This saves 181 cm and 84 kg');
+  await expect(question).toContainText('nothing shows whose they are');
+  await page.getByRole('button', { name: 'Don’t save' }).click();
+  await expect(question).toBeHidden();
+  await page.locator('#save-person').click();
+  await page.keyboard.press('Escape');
+  await expect(question).toBeHidden();
+
+  await openLesson(page, 'Days');
+  await page.locator('#minutes').fill('45');
+  await page.locator('#save-walk').click();
+  await expect(question).toContainText('This saves 45 minutes for today');
+  expect(sent).toEqual([]);
+  await page.getByRole('button', { name: 'Yes, save' }).click();
+  await expect(visitors(page)).toBeChecked();
+  expect(sent).toEqual(['{"minutes":45}']);
 });
 
 test('explains wrong numbers and does not send them', async ({ page }) => {
@@ -157,7 +194,7 @@ test('a slow save does not vouch for a number that was only tried', async ({ pag
   });
   await goOutside(page);
   await enterPerson(page, '180', '80');
-  await page.locator('#save-person').click();
+  await savePerson(page);
   await enterPerson(page, '220', '250');
   await page.locator('#try-person').click();
   finish();
@@ -182,7 +219,7 @@ test('a failed first load does not hide a number saved meanwhile', async ({ page
   });
   await goOutside(page);
   await enterPerson(page, '180', '80');
-  await page.locator('#save-person').click();
+  await savePerson(page);
   await expect(visitors(page)).toBeChecked();
   const failed = page.waitForEvent('requestfailed');
   fail();
@@ -207,7 +244,7 @@ test('keeps working when the store is down', async ({ page }) => {
   await expect(notice(page)).toHaveText('The visitors’ numbers can’t be reached right now.');
   await expect(visitors(page)).toBeDisabled();
   await enterPerson(page, '170', '70');
-  await page.locator('#save-person').click();
+  await savePerson(page);
   await expect(notice(page)).toHaveText('The number could not be saved. It is shown here, but only for you.');
   await openLesson(page, 'Groups');
   await expect(result(page)).toContainText('You belong to group');
@@ -217,7 +254,7 @@ test('says so when the day’s saves are used up', async ({ page }) => {
   await page.route(NUMBERS, (route) => (route.request().method() === 'GET' ? route.continue() : route.fulfill({ status: 429, json: {}, headers: { 'Access-Control-Allow-Origin': '*' } })));
   await goOutside(page);
   await enterPerson(page, '170', '70');
-  await page.locator('#save-person').click();
+  await savePerson(page);
   await expect(notice(page)).toContainText('That is enough saving for today.');
 });
 
@@ -266,6 +303,11 @@ test('fits a phone without a tap flash or sideways scrolling', async ({ page }) 
   await enterPerson(page, '181', '84');
   await page.locator('#try-person').click();
   await expect(result(page)).toBeInViewport();
+  await page.locator('#save-person').click();
+  for (const name of ['Yes, save', 'Don’t save']) {
+    await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  }
+  await page.getByRole('button', { name: 'Don’t save' }).click();
   const { overflow, flash } = await page.evaluate(() => {
     const panel = document.querySelector('#lesson');
     return {

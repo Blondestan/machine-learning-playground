@@ -244,7 +244,7 @@ summary {
   font-weight: 700;
   cursor: pointer;
 }
-details p + p {
+.privacy p + p {
   margin-top: 0.5rem;
 }
 dl {
@@ -307,6 +307,41 @@ button {
   background: color-mix(in srgb, var(--paper) 88%, var(--ink));
 }
 
+/* The question before saving */
+#confirm {
+  width: min(30rem, 100vw - 1.5rem);
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1.25rem 1.5rem 0;
+  overflow-y: auto;
+  border: 0;
+  border-block: 0.6rem solid var(--rod);
+  border-radius: 6px;
+  background: var(--paper);
+  color: inherit;
+}
+#confirm > * + * {
+  margin-top: 0.85rem;
+}
+/* Both answers stay in view while a long text scrolls behind them. */
+#confirm .buttons {
+  position: sticky;
+  bottom: 0;
+  flex-wrap: nowrap;
+  padding-block: 0.75rem 1rem;
+  background: var(--paper);
+}
+#confirm .buttons button {
+  flex: 1;
+  padding-inline: 0.5rem;
+}
+#confirm-question {
+  font-weight: 700;
+}
+h3 {
+  margin: 0;
+  font: 700 1.3rem/1.2 var(--display);
+}
+
 /* The scroll */
 #scroll {
   width: min(33rem, 100vw - 1.5rem);
@@ -320,6 +355,7 @@ button {
   background: none;
   color: inherit;
 }
+#confirm::backdrop,
 #scroll::backdrop {
   background: rgb(0 0 0 / 0.28);
 }

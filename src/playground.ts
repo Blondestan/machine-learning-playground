@@ -7,6 +7,7 @@ import type { Setting } from './season';
 import { exampleNumbers } from './store/example';
 import type { Person } from './store/numbers';
 import type { Known, Saved, Store } from './store/store';
+import { Confirm } from './ui/confirm';
 import { find } from './ui/dom';
 import { Scroll } from './ui/scroll';
 import { Stage } from './ui/stage';
@@ -31,6 +32,7 @@ export class Playground {
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly stage: Stage;
   private readonly scroll: Scroll;
+  private readonly confirm = new Confirm();
   private readonly result = find('#result', HTMLElement);
   private readonly notice = find('#notice', HTMLElement);
   private lesson: Lesson = 'crowd';
@@ -191,6 +193,7 @@ export class Playground {
     const height = this.read('#height', 'Height', LIMITS.height);
     const weight = height === null ? null : this.read('#weight', 'Weight', LIMITS.weight);
     if (height === null || weight === null) return;
+    if (isSaving && !(await this.isSure(`${height} cm and ${weight} kg`))) return;
     const person = { height, weight };
     this.myPerson = person;
     this.saved.person = false;
@@ -205,6 +208,7 @@ export class Playground {
   private async addMinutes(isSaving: boolean): Promise<void> {
     const minutes = this.read('#minutes', 'Minutes', LIMITS.minutes);
     if (minutes === null) return;
+    if (isSaving && !(await this.isSure(`${minutes} minutes for today`))) return;
     const walk = { minutes };
     this.myWalk = walk;
     this.saved.minutes = false;
@@ -228,6 +232,12 @@ export class Playground {
     this.notice.textContent = isGood ? '' : `${name} must be a whole number from ${limit.min} to ${limit.max}.`;
     if (!isGood) input.focus();
     return isGood ? value : null;
+  }
+
+  private async isSure(numbers: string): Promise<boolean> {
+    // Without a store nothing leaves the page, so there is nothing to ask.
+    if (!this.store.isSetUp) return true;
+    return this.confirm.ask(`This saves ${numbers} for everybody to see. You can’t delete it yourself later.`);
   }
 
   private async save(selector: string, entry: Person | { minutes: number }): Promise<boolean> {

@@ -23,7 +23,7 @@ A static Three.js and TypeScript page on GitHub Pages, plus a small store on Clo
 - To add a lesson, add a name in `LESSONS`, a view, and its parts in `index.html`. Don't draw outside `Figure`.
 - Statistics use only visitors' numbers, or only the example crowd. Never mix them.
 - Anomalies are judged by earlier days only.
-- Never save names, addresses, exact times or anything else about a visitor. If that changes, change "What is saved about me?" in `index.html` too.
+- Never save names, addresses, exact times or anything else about a visitor. If that changes, change "What is saved about me?" in `index.html` too. Saving always asks first and shows that text.
 - Treat address options and answers from the store as hostile. Never parse HTML.
 - Keep the content security policy in `vite.config.ts` strict. `VITE_STORE_URL` in `.env.production` is the only other host.
 - Every bug fix comes with a test that fails without it. Don't duplicate code.
