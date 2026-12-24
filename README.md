@@ -41,7 +41,7 @@ Every push to `main` runs all checks. If they pass, GitHub publishes the page to
 
 1. Make the repository public. Under **Settings > Pages**, choose **GitHub Actions** as the source.
 2. Run the **Test and deploy** workflow from the **Actions** tab. It creates the `live-store` branch.
-3. In Cloudflare, create a Worker from this repository. Name it `machine-learning-playground-store`, use `live-store` as the production branch, `npx wrangler deploy` as the deploy command, and switch off builds for other branches.
+3. Run `npx wrangler deploy` once to create the store. In Cloudflare, open **machine-learning-playground-store > Settings > Builds > Connect** and choose this repository. Set the branch to `live-store`, keep `npx wrangler deploy` as the deploy command, and switch off preview builds.
 4. If the store's address changes, put the new one in `.env.production` as `VITE_STORE_URL`, and push.
 
 Without a store the page works with the example crowd, and saving is off.
