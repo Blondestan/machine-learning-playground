@@ -253,6 +253,8 @@ export class Playground {
       this.notice.textContent = FAILURES[outcome.reason];
       return false;
     }
+    // The first load may have failed while the visitor was still deciding.
+    this.notice.textContent = '';
     this.known = outcome.known;
     this.source = 'visitors';
     return true;

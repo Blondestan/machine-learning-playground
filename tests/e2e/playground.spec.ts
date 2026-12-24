@@ -203,7 +203,10 @@ test('a slow save does not vouch for a number that was only tried', async ({ pag
   await expect(page.locator('#labels')).toContainText('250');
 });
 
-test('a failed first load does not hide a number saved meanwhile', async ({ page }) => {
+/** Answers saves at once, and lets the first load fail only when the test says so. */
+async function holdFirstLoad(page: Page): Promise<() => Promise<void>> {
+  // Otherwise the page itself gives up on the held load when the machine is slow.
+  await page.addInitScript(() => (AbortSignal.timeout = () => new AbortController().signal));
   let fail = (): void => undefined;
   const held = new Promise<void>((resolve) => (fail = resolve));
   await page.route(NUMBERS, async (route) => {
@@ -217,13 +220,32 @@ test('a failed first load does not hide a number saved meanwhile', async ({ page
       headers: { 'Access-Control-Allow-Origin': '*' },
     });
   });
+  return async () => {
+    const failed = page.waitForEvent('requestfailed');
+    fail();
+    await failed;
+  };
+}
+
+test('a failed first load does not hide a number saved meanwhile', async ({ page }) => {
+  const failFirstLoad = await holdFirstLoad(page);
   await goOutside(page);
   await enterPerson(page, '180', '80');
   await savePerson(page);
   await expect(visitors(page)).toBeChecked();
-  const failed = page.waitForEvent('requestfailed');
-  fail();
-  await failed;
+  await failFirstLoad();
+  await expect(visitors(page)).toBeChecked();
+  await expect(notice(page)).toBeEmpty();
+});
+
+test('a save that works clears an earlier failure', async ({ page }) => {
+  const failFirstLoad = await holdFirstLoad(page);
+  await goOutside(page);
+  await enterPerson(page, '180', '80');
+  await page.locator('#save-person').click();
+  await failFirstLoad();
+  await expect(notice(page)).toContainText('can’t be reached');
+  await page.getByRole('button', { name: 'Yes, save' }).click();
   await expect(visitors(page)).toBeChecked();
   await expect(notice(page)).toBeEmpty();
 });
