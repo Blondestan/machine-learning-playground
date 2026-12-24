@@ -25,6 +25,6 @@ A static Three.js and TypeScript page on GitHub Pages, plus a small store on Clo
 - Anomalies are judged by earlier days only.
 - Never save names, addresses, exact times or anything else about a visitor. If that changes, change "What is saved about me?" in `index.html` too.
 - Treat address options and answers from the store as hostile. Never parse HTML.
-- Keep the content security policy in `vite.config.ts` strict. The store address in CI must pass `tools/store_address.py`.
+- Keep the content security policy in `vite.config.ts` strict. `VITE_STORE_URL` in `.env.production` is the only other host.
 - Every bug fix comes with a test that fails without it. Don't duplicate code.
-- Pin GitHub Actions to commit hashes. Use small commits with clear messages. Secrets live only in GitHub.
+- Pin GitHub Actions to commit hashes. Use small commits with clear messages. No secrets are needed: Cloudflare builds the store from the `live-store` branch, which only CI moves.

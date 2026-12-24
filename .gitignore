@@ -4,6 +4,8 @@ test-results/
 playwright-report/
 __pycache__/
 .env*
+# Holds only the store's public address.
+!.env.production
 *.log
 .wrangler/
 .dev.vars*

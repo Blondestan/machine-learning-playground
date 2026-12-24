@@ -37,15 +37,14 @@ npm run test:e2e                  # page and store together in a real browser
 
 ## Publishing
 
-Every push to `main` runs all checks. If they pass, it publishes the store to Cloudflare and the page to GitHub Pages.
+Every push to `main` runs all checks. If they pass, GitHub publishes the page to GitHub Pages and moves the `live-store` branch to the tested commit. Cloudflare watches that branch and publishes the store from it. No keys are stored in GitHub.
 
 1. Make the repository public. Under **Settings > Pages**, choose **GitHub Actions** as the source.
-2. Create a free [Cloudflare](https://dash.cloudflare.com/sign-up) account and open **Workers** there once, so it gets a `workers.dev` address.
-3. Create an API token from the **Edit Cloudflare Workers** template.
-4. In the repository, under **Settings > Secrets and variables > Actions**, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-5. Run the **Test and deploy** workflow from the **Actions** tab.
+2. Run the **Test and deploy** workflow from the **Actions** tab. It creates the `live-store` branch.
+3. In Cloudflare, create a Worker from this repository. Name it `machine-learning-playground-store`, use `live-store` as the production branch, `npx wrangler deploy` as the deploy command, and switch off builds for other branches.
+4. Put the store's address in `.env.production` as `VITE_STORE_URL`, and push.
 
-Without steps 2 to 4 the page works with the example crowd, and saving is off.
+Without steps 3 and 4 the page works with the example crowd, and saving is off.
 
 ## What is saved
 
