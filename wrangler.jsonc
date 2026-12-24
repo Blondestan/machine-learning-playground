@@ -1,0 +1,15 @@
+{
+  // The store for visitors' numbers. `npx wrangler deploy` creates everything it needs.
+  "name": "machine-learning-playground-store",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "ALLOWED_ORIGIN": "https://blondestan.github.io" },
+  "durable_objects": { "bindings": [{ "name": "FIELD", "class_name": "Field" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Field"] }],
+  "ratelimits": [
+    { "name": "READS", "namespace_id": "7301", "simple": { "limit": 60, "period": 60 } },
+    { "name": "SAVES", "namespace_id": "7302", "simple": { "limit": 10, "period": 60 } }
+  ]
+}
